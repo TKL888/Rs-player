@@ -1,0 +1,64 @@
+[package]
+name = "RS-player"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.85"
+description = "RS-player — a native Linux local audio/video player written in Rust"
+license = "MIT OR Apache-2.0"
+default-run = "RS-player"
+
+[[bin]]
+name = "RS-player"
+path = "src/main.rs"
+
+[dependencies]
+# ---- GUI: GPU-accelerated GPUI (Zed's UI framework) on wgpu.
+# X11 + Wayland are both enabled; fonts come from the system through cosmic-text.
+gpui = { version = "0.3.0", default-features = false }
+gpui_platform = { version = "0.3.0", default-features = false, features = [
+    "x11",
+    "wayland",
+    "gpui_renderer_wgpu",
+] }
+
+# ---- Media backend: official FFmpeg low-level bindings.
+# The safe wrapper in src/media/ is built on these; using the sys crate directly
+# gives explicit control over hardware decoding (hw_device_ctx + get_format),
+# thread counts and frame transfers, which the high-level safe wrapper does not expose.
+#
+# The system libav* libraries are linked through pkg-config (the default); the
+# crate's optional "build" feature would compile FFmpeg from source, which this
+# project deliberately avoids. See README "依赖安装".
+ffmpeg-sys-next = "9"
+
+# ---- Audio output (ALSA/PulseAudio via cpal)
+cpal = "0.18"
+
+# ---- Runtime loading of the optional dav1d decoder.
+# libdav1d is dlopen'ed instead of linked: a machine without libdav1d must still
+# start, play H.264/HEVC and fall back to FFmpeg's own AV1 decoder.
+libloading = "0.8"
+
+# ---- Utilities
+image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+anyhow = "1"
+log = "0.4"
+env_logger = "0.11"
+libc = "0.2"
+ringbuf = "0.6"
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+panic = "abort"
+strip = "symbols"
+
+# Fast iteration for development builds of the media hot path.
+[profile.dev.package."*"]
+opt-level = 2
+
+[profile.dev]
+opt-level = 1
